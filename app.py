@@ -753,8 +753,20 @@ def admin_page(session: Annotated[str | None, Cookie()] = None):
 
 
 @app.get("/admin/login", include_in_schema=False)
-def login_page():
+def login_page(error: str | None = None):
     return FileResponse(BASE_DIR / "login.html", headers={"Cache-Control": "no-store"})
+
+
+@app.post("/admin/login", include_in_schema=False)
+def browser_login(request: Request, response: Response, username: Annotated[str, Form()], password: Annotated[str, Form()]):
+    with db() as conn:
+        user = conn.execute("SELECT * FROM users WHERE username=?", (username.strip(),)).fetchone()
+    if not user or not verify_password(password, user["password_hash"]):
+        return RedirectResponse("/admin/login?error=invalid", status_code=303, headers={"Cache-Control": "no-store"})
+    secure_cookie = request.url.scheme == "https" and os.getenv("COOKIE_SECURE", "1") != "0"
+    redirect = RedirectResponse("/admin", status_code=303, headers={"Cache-Control": "no-store"})
+    redirect.set_cookie("session", make_session(user["username"]), max_age=SESSION_TTL, path="/", httponly=True, samesite="lax", secure=secure_cookie)
+    return redirect
 
 
 @app.post("/admin/logout", include_in_schema=False)
@@ -791,7 +803,16 @@ def login(request: Request, response: Response, username: Annotated[str, Form()]
     # Cookies must be secure in production, while local HTTP development needs
     # a regular cookie so the browser can retain the session after login.
     secure_cookie = request.url.scheme == "https" and os.getenv("COOKIE_SECURE", "1") != "0"
-    response.set_cookie("session", make_session(user["username"]), httponly=True, samesite="strict", secure=secure_cookie, max_age=SESSION_TTL)
+    response.headers["Cache-Control"] = "no-store"
+    response.set_cookie(
+        "session",
+        make_session(user["username"]),
+        max_age=SESSION_TTL,
+        path="/",
+        httponly=True,
+        samesite="lax",
+        secure=secure_cookie,
+    )
     return {"ok": True}
 
 

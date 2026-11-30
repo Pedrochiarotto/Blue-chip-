@@ -65,6 +65,16 @@ class BlueChipApiTest(unittest.TestCase):
                 self.assertEqual(client.get("/admin", follow_redirects=False).status_code, 303)
                 self.assertEqual(client.get("/api/admin/data").status_code, 401)
 
+    def test_native_login_redirects_to_admin_with_session(self):
+        with TestClient(app.app) as client:
+            response = client.post("/admin/login", data={"username": "admin", "password": "bluechip123"}, follow_redirects=False)
+            self.assertEqual(response.status_code, 303)
+            self.assertEqual(response.headers["location"], "/admin")
+            self.assertEqual(client.get("/admin", follow_redirects=False).status_code, 200)
+            self.assertEqual(client.get("/api/admin/data").status_code, 200)
+            invalid = client.post("/admin/login", data={"username": "admin", "password": "wrong"}, follow_redirects=False)
+            self.assertEqual(invalid.headers["location"], "/admin/login?error=invalid")
+
     def test_expired_and_invalid_sessions_can_login_again(self):
         with patch.object(app.time, "time", return_value=1):
             expired = app.make_session("admin")
