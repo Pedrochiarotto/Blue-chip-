@@ -128,3 +128,35 @@ class TournamentTest(unittest.TestCase):
         }
         snapshot = app.tournament_snapshot(data, 1000 + 60 * 10000)
         self.assertEqual((snapshot["small_blind"], snapshot["big_blind"]), (1_000_000_000, 1_000_000_000))
+
+    def test_webpoker_chooses_most_recent_open_tournament(self):
+        responses = {
+            "/torneios": {
+                "data": [
+                    {"id": 10, "name": "Torneio antigo", "status": "open", "opened_at": "2026-11-30T10:00:00-03:00"},
+                    {"id": 20, "name": "Torneio mais recente", "status": "open", "opened_at": "2026-11-30T12:00:00-03:00"},
+                ]
+            },
+            "/torneios/20/blinds": {
+                "data": [
+                    {"level": 1, "duration": 20, "small_blind": 100, "big_blind": 200, "ante": 0, "active": True, "is_break": False},
+                    {"level": 2, "duration": 20, "small_blind": 200, "big_blind": 400, "ante": 50, "active": False, "is_break": False},
+                ]
+            },
+            "/torneios/20/jogadores": {"data": [
+                {"position": {"status": "seated"}},
+                {"position": {"status": "eliminated"}},
+            ], "meta": {"page_next": False}},
+        }
+
+        def fake_request(path, params=None):
+            return responses[path]
+
+        with patch.object(app, "WEBPOKER_API_KEY", "test-token"), patch.object(app, "webpoker_request", side_effect=fake_request):
+            now = app.parse_webpoker_datetime("2026-11-30T12:05:00-03:00").timestamp()
+            snapshot = app.webpoker_snapshot(now)
+
+        self.assertEqual(snapshot["webpoker_id"], 20)
+        self.assertEqual(snapshot["name"], "Torneio mais recente")
+        self.assertEqual((snapshot["level"], snapshot["small_blind"], snapshot["big_blind"]), (1, 100, 200))
+        self.assertEqual((snapshot["players"], snapshot["entries"]), (1, 2))

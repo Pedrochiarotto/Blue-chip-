@@ -26,17 +26,27 @@ const longFields = new Set([
 
 let state = { content: {}, cards: [] };
 let current = "content";
+let leavingAdmin = false;
+
+window.addEventListener("pageshow", (event) => {
+  if (event.persisted) window.location.reload();
+});
 
 const request = async (url, options = {}) => {
+  if (leavingAdmin && url !== "/api/logout") throw new Error("Saindo do painel…");
   const response = await fetch(url, {
+    ...options,
+    cache: "no-store",
+    credentials: "same-origin",
     headers: {
       ...(options.body instanceof FormData ? {} : { "Content-Type": "application/json" }),
       ...(options.headers || {})
-    },
-    ...options
+    }
   });
   if (response.status === 401) {
-    window.location.href = "/admin";
+    if (leavingAdmin) throw new Error("Saindo do painel…");
+    leavingAdmin = true;
+    window.location.replace("/admin/login?session=expired");
     throw new Error("Sua sessão expirou. Entre novamente.");
   }
   if (!response.ok) {
@@ -301,16 +311,9 @@ document.getElementById("cardForm").addEventListener("submit", async (event) => 
   }
 });
 
-document.getElementById("logout").addEventListener("click", async (event) => {
-  const button = event.currentTarget;
-  setButtonBusy(button, true, "Saindo…", "Sair");
-  try {
-    await request("/api/logout", { method: "POST" });
-    window.location.href = "/admin";
-  } catch (exception) {
-    notify(exception.message, true);
-    setButtonBusy(button, false, "Saindo…", "Sair");
-  }
+document.getElementById("logout").form.addEventListener("submit", () => {
+  leavingAdmin = true;
+  document.getElementById("logout").textContent = "Saindo…";
 });
 
 load().catch((exception) => notify(exception.message, true));

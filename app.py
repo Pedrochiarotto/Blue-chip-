@@ -8,6 +8,7 @@ import secrets
 import sqlite3
 import time
 import uuid
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Annotated, Literal
 from urllib.error import HTTPError, URLError
@@ -46,6 +47,9 @@ DATABASE_URL = os.getenv("DATABASE_URL", "").strip()
 SUPABASE_URL = os.getenv("SUPABASE_URL", "").rstrip("/")
 SUPABASE_SERVICE_ROLE_KEY = os.getenv("SUPABASE_SERVICE_ROLE_KEY", "")
 SUPABASE_BUCKET = os.getenv("SUPABASE_BUCKET", "club-media")
+WEBPOKER_API_URL = os.getenv("WEBPOKER_API_URL", "https://bluechip.api.pokerweb.com.br/v1").rstrip("/")
+WEBPOKER_API_KEY = os.getenv("WEBPOKER_API_KEY") or os.getenv("POKERWEB_API_KEY", "")
+WEBPOKER_POLL_SECONDS = max(10, int(os.getenv("WEBPOKER_POLL_SECONDS", "15")))
 SESSION_TTL = 60 * 60 * 12
 
 DATA_DIR.mkdir(exist_ok=True)
@@ -167,6 +171,132 @@ def upload_to_supabase(name: str, contents: bytes, content_type: str) -> str:
         raise HTTPException(502, "Não foi possível enviar a imagem para o Supabase.") from exc
     return f"{SUPABASE_URL}/storage/v1/object/public/{SUPABASE_BUCKET}/{name}"
 
+
+_webpoker_cache: dict = {"expires_at": 0.0, "snapshot": None}
+
+
+def webpoker_request(path: str, params: dict[str, str | int] | None = None) -> dict:
+    query = ""
+    if params:
+        from urllib.parse import urlencode
+        query = "?" + urlencode(params)
+    request = UrlRequest(
+        f"{WEBPOKER_API_URL}{path}{query}",
+        headers={"Authorization": f"Bearer {WEBPOKER_API_KEY}", "Accept": "application/json"},
+    )
+    try:
+        with urlopen(request, timeout=12) as response:
+            payload = json.loads(response.read().decode("utf-8"))
+    except (HTTPError, URLError, TimeoutError, json.JSONDecodeError) as exc:
+        raise RuntimeError("Não foi possível consultar a API Webpoker.") from exc
+    if payload.get("status") != "success" or payload.get("code") != 200:
+        message = (payload.get("error") or {}).get("message", "Resposta inválida da API Webpoker.")
+        raise RuntimeError(message)
+    return payload
+
+
+def parse_webpoker_datetime(value: str | None) -> datetime | None:
+    if not value:
+        return None
+    parsed = datetime.fromisoformat(value.replace(" ", "T"))
+    return parsed if parsed.tzinfo else parsed.replace(tzinfo=timezone(timedelta(hours=-3)))
+
+
+def webpoker_snapshot(now: float) -> dict:
+    if not WEBPOKER_API_KEY:
+        raise RuntimeError("WEBPOKER_API_KEY não configurada.")
+    current = datetime.fromtimestamp(now, timezone(timedelta(hours=-3)))
+    tournaments = webpoker_request("/torneios", {"status": "open", "limit": 200, "order": "desc"}).get("data") or []
+    if not tournaments:
+        return {"status": "idle", "source": "webpoker", "revision": 0, "server_time": now}
+    tournament = max(
+        tournaments,
+        key=lambda item: parse_webpoker_datetime(item.get("opened_at"))
+        or parse_webpoker_datetime(item.get("event_datetime"))
+        or datetime.min.replace(tzinfo=timezone.utc),
+    )
+    tournament_id = tournament["id"]
+    blinds = webpoker_request(f"/torneios/{tournament_id}/blinds", {"limit": 200, "order": "asc"}).get("data") or []
+    blinds.sort(key=lambda item: item.get("level", 0))
+    if not blinds:
+        return {
+            "status": "idle",
+            "source": "webpoker",
+            "webpoker_id": tournament_id,
+            "name": tournament.get("name", "Torneio ao vivo"),
+            "revision": int(now),
+            "server_time": now,
+        }
+    active_index = next((index for index, item in enumerate(blinds) if item.get("active")), 0)
+    active = blinds[active_index] if blinds else {}
+    opened_at = parse_webpoker_datetime(tournament.get("opened_at"))
+    elapsed = max(0, now - opened_at.timestamp()) if opened_at else 0
+    offset = sum(max(0, int(item.get("duration", 0))) * 60 for item in blinds[:active_index])
+    remaining = max(0, int(active.get("duration", 0)) * 60 - max(0, int(elapsed - offset)))
+    next_break_at = None
+    for item_index, item in enumerate(blinds[active_index + 1:], active_index + 1):
+        if item.get("is_break"):
+            next_break_offset = sum(max(0, int(level.get("duration", 0))) * 60 for level in blinds[:item_index])
+            next_break_at = (opened_at.timestamp() + next_break_offset) if opened_at else None
+            break
+    players = []
+    page = 1
+    while True:
+        response = webpoker_request(f"/torneios/{tournament_id}/jogadores", {"limit": 200, "page": page, "order": "asc"})
+        players.extend(response.get("data") or [])
+        if not (response.get("meta") or {}).get("page_next"):
+            break
+        page += 1
+    active_players = sum(1 for player in players if (player.get("position") or {}).get("status") != "eliminated")
+    is_break = bool(active.get("is_break"))
+    status = "break" if is_break else "running"
+    break_seconds = None if next_break_at is None else max(0, int(next_break_at - now))
+    return {
+        "revision": int(now),
+        "source": "webpoker",
+        "webpoker_id": tournament_id,
+        "name": tournament.get("name", "Torneio ao vivo"),
+        "status": status,
+        "level": int(active.get("level", 0)),
+        "small_blind": int(active.get("small_blind", 0) or 0),
+        "big_blind": int(active.get("big_blind", 0) or 0),
+        "ante": int(active.get("ante", 0) or 0),
+        "players": active_players,
+        "entries": len(players),
+        "average_stack": 0,
+        "note": "Dados sincronizados automaticamente com a Webpoker.",
+        "remaining_seconds": remaining,
+        "break_time": datetime.fromtimestamp(next_break_at, current.tzinfo).strftime("%H:%M") if next_break_at else "",
+        "minutes_until_break": None if break_seconds is None else (break_seconds + 59) // 60,
+        "break_in_seconds": break_seconds,
+        "break_at": next_break_at,
+        "updated_at": now,
+        "server_time": now,
+    }
+
+
+def read_webpoker_snapshot(now: float) -> dict | None:
+    if not WEBPOKER_API_KEY:
+        return None
+    if _webpoker_cache["snapshot"] is not None and now < _webpoker_cache["expires_at"]:
+        return _webpoker_cache["snapshot"]
+    try:
+        snapshot = webpoker_snapshot(now)
+    except RuntimeError:
+        if _webpoker_cache["snapshot"] is not None:
+            return _webpoker_cache["snapshot"]
+        # When Webpoker is configured, never fall back to an old manually
+        # published tournament. That could present stale live data publicly.
+        return {
+            "status": "idle",
+            "source": "webpoker",
+            "revision": 0,
+            "server_time": now,
+            "note": "A sincronização com a Webpoker está temporariamente indisponível.",
+        }
+    _webpoker_cache.update(snapshot=snapshot, expires_at=now + WEBPOKER_POLL_SECONDS)
+    return snapshot
+
 def init_db() -> None:
     with db() as conn:
         if using_postgres():
@@ -249,8 +379,11 @@ app.mount("/image", StaticFiles(directory=BASE_DIR / "image"), name="image")
 app.mount("/uploads", StaticFiles(directory=UPLOAD_DIR), name="uploads")
 
 
+_session_secret = (os.getenv("SECRET_KEY") or secrets.token_urlsafe(32)).encode()
+
+
 def session_secret() -> bytes:
-    return (os.getenv("SECRET_KEY") or secrets.token_urlsafe(32)).encode()
+    return _session_secret
 
 
 def make_session(username: str) -> str:
@@ -448,6 +581,9 @@ def tournament_snapshot(data: dict, now: float) -> dict:
 
 
 def read_tournament_snapshot() -> dict:
+    remote = read_webpoker_snapshot(time.time())
+    if remote is not None:
+        return remote
     with db() as conn:
         row = conn.execute("SELECT data FROM tournament WHERE id=1").fetchone()
     return tournament_snapshot(decode_json(row["data"]), time.time()) if row else {"status": "idle", "revision": 0, "server_time": time.time()}
@@ -611,7 +747,29 @@ def public_page():
 
 @app.get("/admin", include_in_schema=False)
 def admin_page(session: Annotated[str | None, Cookie()] = None):
-    return FileResponse(BASE_DIR / ("admin.html" if authenticated(session) else "login.html"))
+    if not authenticated(session):
+        return RedirectResponse("/admin/login", status_code=303, headers={"Cache-Control": "no-store"})
+    return FileResponse(BASE_DIR / "admin.html", headers={"Cache-Control": "no-store", "Vary": "Cookie"})
+
+
+@app.get("/admin/login", include_in_schema=False)
+def login_page():
+    return FileResponse(BASE_DIR / "login.html", headers={"Cache-Control": "no-store"})
+
+
+@app.post("/admin/logout", include_in_schema=False)
+def logout_page():
+    response = RedirectResponse("/admin/login", status_code=303, headers={"Cache-Control": "no-store"})
+    response.delete_cookie("session", path="/")
+    return response
+
+
+@app.middleware("http")
+async def prevent_auth_cache(request: Request, call_next):
+    response = await call_next(request)
+    if request.url.path.startswith(("/api/admin/", "/admin")) or request.url.path in ("/api/login", "/api/logout", "/js/admin.js", "/js/login.js", "/js/tournament-admin.js"):
+        response.headers["Cache-Control"] = "no-store"
+    return response
 
 
 @app.get("/api/public")

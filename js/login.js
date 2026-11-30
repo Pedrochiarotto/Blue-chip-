@@ -9,10 +9,10 @@ document.getElementById("loginForm").addEventListener("submit", async (event) =>
   button.textContent = "Entrando…";
 
   try {
-    const response = await fetch("/api/login", { method: "POST", body: new FormData(form) });
+    const response = await fetch("/api/login", { method: "POST", body: new FormData(form), cache: "no-store", credentials: "same-origin" });
     const data = await response.json();
     if (!response.ok) throw new Error(data.detail || "Não foi possível entrar");
-    window.location.reload();
+    window.location.replace("/admin");
   } catch (exception) {
     error.textContent = exception instanceof TypeError
       ? "Não foi possível acessar o servidor. Verifique se o projeto está em execução e tente novamente."

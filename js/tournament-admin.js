@@ -73,6 +73,19 @@
   }
 
   function setControl(data) {
+    if (data?.source === "webpoker") {
+      pause.disabled = true;
+      resume.disabled = true;
+      end.disabled = true;
+      pause.classList.add("hidden");
+      resume.classList.add("hidden");
+      end.classList.add("hidden");
+      controlTitle.textContent = data.name || "Webpoker";
+      controlDetail.textContent = "Dados sincronizados automaticamente da Webpoker. As edições manuais ficam desativadas.";
+      controlState.textContent = labels[data.status] || data.status;
+      controlClock.textContent = data.remaining_seconds == null ? "—" : clock(data.remaining_seconds);
+      return;
+    }
     const automated = Boolean(data?.automation);
     const state = data?.status;
     const canPause = automated && ["running", "break"].includes(state);
@@ -131,7 +144,12 @@
     snapshot = data.status === "idle" ? null : data;
     revision = data.revision || 0;
     receivedAt = performance.now();
-    if (data.automation) {
+    if (data.source === "webpoker") {
+      metricsForm.reset();
+      setupFields.disabled = true;
+      metricsFields.disabled = true;
+      setupSubmit.textContent = "Sincronização Webpoker ativa";
+    } else if (data.automation) {
       setupForm.elements.name.value = data.name;
       fillSetup(data.automation);
       fillMetrics(data);
@@ -142,11 +160,13 @@
       metricsFields.disabled = true;
       setupSubmit.textContent = "Iniciar torneio automático";
     }
-    setupFields.disabled = false;
+    if (data.source !== "webpoker") setupFields.disabled = false;
     setControl(snapshot);
     renderPreview();
     tick();
-    status.textContent = message || (data.automation
+    status.textContent = message || (data.source === "webpoker"
+      ? "Torneio sincronizado diretamente da Webpoker."
+      : data.automation
       ? "Estrutura automática ativa. O site recebe as mudanças de nível em até 5 segundos."
       : "Nenhum torneio automático iniciado. Configure a estrutura para começar.");
   }

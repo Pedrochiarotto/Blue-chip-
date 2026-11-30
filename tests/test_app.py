@@ -2,6 +2,7 @@ import os
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 os.environ.setdefault("ADMIN_USERNAME", "admin")
 os.environ.setdefault("ADMIN_PASSWORD", "bluechip123")
@@ -35,6 +36,50 @@ class BlueChipApiTest(unittest.TestCase):
         response = self.client.get("/api/public")
         self.assertEqual(response.status_code, 200)
         self.assertIn("hero_title", response.json()["content"])
+
+    def test_logout_then_login_again(self):
+        for base_url in ("http://testserver", "https://testserver"):
+            with TestClient(app.app, base_url=base_url) as client:
+                for _ in range(2):
+                    response = client.post("/api/login", data={"username": "admin", "password": "bluechip123"})
+                    self.assertEqual(response.status_code, 200)
+                    self.assertEqual(client.get("/api/admin/data").status_code, 200)
+                    page = client.get("/admin")
+                    self.assertIn('id="logout"', page.text)
+                    self.assertEqual(page.headers["cache-control"], "no-store")
+                    self.assertEqual(client.post("/api/logout").status_code, 200)
+                    self.assertIsNone(client.cookies.get("session"))
+                    self.assertEqual(client.get("/api/admin/data").status_code, 401)
+                    self.assertIn('id="loginForm"', client.get("/admin").text)
+
+    def test_native_logout_redirects_to_login_and_allows_reentry(self):
+        with TestClient(app.app) as client:
+            for _ in range(2):
+                self.assertEqual(client.post("/api/login", data={"username": "admin", "password": "bluechip123"}).status_code, 200)
+                self.assertIn('action="/admin/logout"', client.get("/admin").text)
+                response = client.post("/admin/logout", follow_redirects=False)
+                self.assertEqual(response.status_code, 303)
+                self.assertEqual(response.headers["location"], "/admin/login")
+                self.assertIsNone(client.cookies.get("session"))
+                self.assertIn('id="loginForm"', client.get(response.headers["location"]).text)
+                self.assertEqual(client.get("/admin", follow_redirects=False).status_code, 303)
+                self.assertEqual(client.get("/api/admin/data").status_code, 401)
+
+    def test_expired_and_invalid_sessions_can_login_again(self):
+        with patch.object(app.time, "time", return_value=1):
+            expired = app.make_session("admin")
+        for token in (expired, "invalid-session"):
+            with TestClient(app.app) as client:
+                client.cookies.set("session", token)
+                self.assertEqual(client.get("/api/admin/data").status_code, 401)
+                client.cookies.clear()
+                response = client.post("/api/login", data={"username": "admin", "password": "bluechip123"})
+                self.assertEqual(response.status_code, 200)
+                self.assertEqual(client.get("/api/admin/data").status_code, 200)
+
+    def test_session_secret_is_stable_without_environment_key(self):
+        with patch.dict(os.environ, {}, clear=True):
+            self.assertTrue(app.authenticated(app.make_session("admin")))
 
     def test_admin_requires_login(self):
         client = TestClient(app.app)
