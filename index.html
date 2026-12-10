@@ -113,6 +113,7 @@
               <div><dt>Blinds · small / big</dt><dd id="tournamentBlinds"></dd></div>
               <div><dt>Ante</dt><dd id="tournamentAnte"></dd></div>
               <div><dt>Jogadores / entradas</dt><dd id="tournamentPlayers"></dd></div>
+              <div><dt>Buy-in</dt><dd id="tournamentBuyIn">—</dd></div>
               <div><dt>Stack médio</dt><dd id="tournamentAverage"></dd></div>
               <div><dt>Horário do intervalo</dt><dd id="tournamentBreakTime">—</dd></div>
               <div><dt>Minutos até o intervalo</dt><dd id="tournamentBreakCountdown">—</dd></div>
@@ -121,6 +122,20 @@
             <p id="tournamentUpdated"></p>
           </div>
         </article>
+        <div id="tournamentExtras" class="tournament-extras" hidden>
+          <section id="tournamentItemsPanel" class="tournament-panel" aria-labelledby="tournamentItemsTitle" hidden>
+            <h3 id="tournamentItemsTitle">Itens comprados</h3>
+            <ul id="tournamentItems" class="tournament-list"></ul>
+          </section>
+          <section id="tournamentTablesPanel" class="tournament-panel" aria-labelledby="tournamentTablesTitle" hidden>
+            <h3 id="tournamentTablesTitle">Mesas</h3>
+            <ul id="tournamentTables" class="tournament-list"></ul>
+          </section>
+          <section id="tournamentPrizesPanel" class="tournament-panel" aria-labelledby="tournamentPrizesTitle" hidden>
+            <h3 id="tournamentPrizesTitle">Premiação</h3>
+            <ul id="tournamentPrizes" class="tournament-list"></ul>
+          </section>
+        </div>
         <button id="tournamentRetry" class="btn" type="button" hidden>Tentar reconectar</button>
       </div>
     </section>

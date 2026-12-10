@@ -174,3 +174,38 @@ class TournamentTest(unittest.TestCase):
         self.assertEqual(snapshot["name"], "Torneio mais recente")
         self.assertEqual((snapshot["level"], snapshot["small_blind"], snapshot["big_blind"]), (1, 100, 200))
         self.assertEqual((snapshot["players"], snapshot["entries"]), (1, 2))
+
+    def test_webpoker_extras_buy_in_stack_tables_and_prizes(self):
+        responses = {
+            "/torneios/7/itens": {"data": [
+                {"id": 1, "name": "Buy-in", "final_value": "150.00", "chips": 20000, "show_blinds": True},
+                {"id": 2, "name": "Add-on", "final_value": "50.00", "chips": 10000, "show_blinds": True},
+                {"id": 3, "name": "Taxa staff", "final_value": "10.00", "chips": 0, "show_blinds": False},
+            ]},
+            "/torneios/7/mesas": {"data": [
+                {"id": 1, "name": "Mesa 1", "quantities": {"seats_total": 9, "players_total": 7, "free_total": 2}},
+            ]},
+            "/torneios/7/premiacoes": {"data": [
+                {"position": 2, "type": "money", "value": "600.00", "show_screen": True},
+                {"position": 1, "type": "money", "value": "1000.00", "show_screen": True},
+                {"position": 3, "type": "ticket", "value": None, "show_screen": True},
+            ]},
+        }
+        players = [
+            {"items": [{"id": 1, "quantity": 2}, {"id": 2, "quantity": 1}]},
+            {"items": [{"id": 1, "quantity": 1}]},
+        ]
+        with patch.object(app, "webpoker_request", side_effect=lambda path, params=None: responses[path]):
+            extras = app.webpoker_extras(7, players, 2)
+        self.assertEqual(extras["buy_in"], 150.0)
+        self.assertEqual(extras["average_stack"], 35000)
+        self.assertEqual(extras["items"], [{"name": "Buy-in", "quantity": 3}, {"name": "Add-on", "quantity": 1}])
+        self.assertEqual(extras["tables"], [{"name": "Mesa 1", "seats": 9, "occupied": 7, "free": 2}])
+        self.assertEqual(extras["prizes"], [{"position": 1, "value": 1000.0}, {"position": 2, "value": 600.0}])
+
+    def test_webpoker_extras_survive_missing_endpoints(self):
+        def failing(path, params=None):
+            raise RuntimeError("indisponível")
+        with patch.object(app, "webpoker_request", side_effect=failing):
+            extras = app.webpoker_extras(7, [], 0)
+        self.assertEqual((extras["buy_in"], extras["average_stack"], extras["tables"], extras["prizes"]), (None, 0, [], []))

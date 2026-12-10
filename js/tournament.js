@@ -1,6 +1,28 @@
 (() => {
   const get = (id) => document.getElementById(id);
   const number = new Intl.NumberFormat("pt-BR");
+  const money = new Intl.NumberFormat("pt-BR", {style:"currency", currency:"BRL"});
+  const fillList = (listId, panelId, rows) => {
+    const list = get(listId);
+    list.replaceChildren(...rows.map(([label, value]) => {
+      const item = document.createElement("li");
+      const name = document.createElement("span");
+      const detail = document.createElement("strong");
+      name.textContent = label;
+      detail.textContent = value;
+      item.append(name, detail);
+      return item;
+    }));
+    get(panelId).hidden = rows.length === 0;
+    return rows.length > 0;
+  };
+  const renderExtras = (data) => {
+    const items = (data?.items || []).map((item) => [item.name, number.format(item.quantity)]);
+    const tables = (data?.tables || []).map((table) => [table.name, `${number.format(table.occupied)} ocupados · ${number.format(table.free)} livres · ${number.format(table.seats)} lugares`]);
+    const prizes = (data?.prizes || []).map((prize) => [`${prize.position}º lugar`, money.format(prize.value)]);
+    const shown = [fillList("tournamentItems", "tournamentItemsPanel", items), fillList("tournamentTables", "tournamentTablesPanel", tables), fillList("tournamentPrizes", "tournamentPrizesPanel", prizes)];
+    get("tournamentExtras").hidden = !shown.some(Boolean);
+  };
   const labels = {running:"Em andamento",paused:"Pausado",break:"Intervalo",ended:"Encerrado"};
   let snapshot = null, received = 0, connected = false, busy = false;
   const set = (id, value) => { get(id).textContent = value; };
@@ -15,6 +37,8 @@
     set("tournamentAnte", "");
     set("tournamentPlayers", "");
     set("tournamentAverage", "");
+    set("tournamentBuyIn", "—");
+    renderExtras(null);
     set("tournamentBreakTime", "—");
     set("tournamentBreakCountdown", "—");
     set("tournamentNote", "");
@@ -67,7 +91,9 @@
         set("tournamentBlinds", `${number.format(snapshot.small_blind)} / ${number.format(snapshot.big_blind)}`);
         set("tournamentAnte", number.format(snapshot.ante));
         set("tournamentPlayers", `${number.format(snapshot.players)} / ${number.format(snapshot.entries)}`);
-    set("tournamentAverage", snapshot.average_stack ? number.format(snapshot.average_stack) : "Não informado");
+        set("tournamentAverage", snapshot.average_stack ? number.format(snapshot.average_stack) : "Não informado");
+        set("tournamentBuyIn", snapshot.buy_in ? money.format(snapshot.buy_in) : "—");
+        renderExtras(snapshot);
         const breakTime = snapshot.break_time || (snapshot.break_at ? new Date(snapshot.break_at * 1000).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }) : "—");
         set("tournamentBreakTime", breakTime);
         set("tournamentBreakCountdown", snapshot.minutes_until_break == null ? "—" : "calculando…");

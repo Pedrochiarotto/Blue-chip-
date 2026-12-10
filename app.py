@@ -205,6 +205,75 @@ def parse_webpoker_datetime(value: str | None) -> datetime | None:
     return parsed if parsed.tzinfo else parsed.replace(tzinfo=timezone(timedelta(hours=-3)))
 
 
+def webpoker_list(path: str) -> list:
+    """Lê todas as páginas de uma listagem da Webpoker."""
+    items: list = []
+    page = 1
+    while True:
+        response = webpoker_request(path, {"limit": 200, "page": page, "order": "asc"})
+        items.extend(response.get("data") or [])
+        if not (response.get("meta") or {}).get("page_next") or page >= 50:
+            return items
+        page += 1
+
+
+def to_number(value) -> float:
+    try:
+        return float(value or 0)
+    except (TypeError, ValueError):
+        return 0.0
+
+
+def webpoker_extras(tournament_id, players: list, active_players: int) -> dict:
+    """Buy-in, itens comprados, stack médio, mesas e premiação.
+
+    São dados complementares: se algum endpoint falhar, o restante do
+    torneio continua sendo exibido normalmente.
+    """
+    extras: dict = {"average_stack": 0, "buy_in": None, "items": [], "tables": [], "prizes": []}
+    try:
+        catalog = webpoker_list(f"/torneios/{tournament_id}/itens")
+    except Exception:
+        catalog = []
+    purchased: dict = {}
+    for player in players:
+        for item in player.get("items") or []:
+            purchased[item.get("id")] = purchased.get(item.get("id"), 0) + int(item.get("quantity") or 0)
+    chips_total = sum(int(to_number(item.get("chips"))) * purchased.get(item.get("id"), 0) for item in catalog)
+    if chips_total and active_players:
+        extras["average_stack"] = round(chips_total / active_players)
+    visible = [item for item in catalog if item.get("show_blinds")] or catalog
+    buy_in = next((item for item in visible if "buy" in str(item.get("name", "")).lower()), visible[0] if visible else None)
+    if buy_in:
+        extras["buy_in"] = to_number(buy_in.get("final_value"))
+    extras["items"] = [
+        {"name": item.get("name") or item.get("abbreviation") or "Item", "quantity": purchased.get(item.get("id"), 0)}
+        for item in visible
+    ]
+    try:
+        extras["tables"] = [
+            {
+                "name": table.get("name") or f"Mesa {table.get('id')}",
+                "seats": int((table.get("quantities") or {}).get("seats_total") or 0),
+                "occupied": int((table.get("quantities") or {}).get("players_total") or 0),
+                "free": int((table.get("quantities") or {}).get("free_total") or 0),
+            }
+            for table in webpoker_list(f"/torneios/{tournament_id}/mesas")
+        ]
+    except Exception:
+        pass
+    try:
+        prizes = [
+            {"position": int(prize.get("position") or 0), "value": to_number(prize.get("value"))}
+            for prize in webpoker_list(f"/torneios/{tournament_id}/premiacoes")
+            if prize.get("type") == "money" and prize.get("show_screen", True) is not False
+        ]
+        extras["prizes"] = sorted((prize for prize in prizes if prize["value"] > 0), key=lambda prize: prize["position"])
+    except Exception:
+        pass
+    return extras
+
+
 def webpoker_snapshot(now: float) -> dict:
     if not WEBPOKER_API_KEY:
         raise RuntimeError("WEBPOKER_API_KEY não configurada.")
@@ -242,15 +311,9 @@ def webpoker_snapshot(now: float) -> dict:
             next_break_offset = sum(max(0, int(level.get("duration", 0))) * 60 for level in blinds[:item_index])
             next_break_at = (opened_at.timestamp() + next_break_offset) if opened_at else None
             break
-    players = []
-    page = 1
-    while True:
-        response = webpoker_request(f"/torneios/{tournament_id}/jogadores", {"limit": 200, "page": page, "order": "asc"})
-        players.extend(response.get("data") or [])
-        if not (response.get("meta") or {}).get("page_next"):
-            break
-        page += 1
+    players = webpoker_list(f"/torneios/{tournament_id}/jogadores")
     active_players = sum(1 for player in players if (player.get("position") or {}).get("status") != "eliminated")
+    extras = webpoker_extras(tournament_id, players, active_players)
     is_break = bool(active.get("is_break"))
     status = "break" if is_break else "running"
     break_seconds = None if next_break_at is None else max(0, int(next_break_at - now))
@@ -266,7 +329,11 @@ def webpoker_snapshot(now: float) -> dict:
         "ante": int(active.get("ante", 0) or 0),
         "players": active_players,
         "entries": len(players),
-        "average_stack": 0,
+        "average_stack": extras["average_stack"],
+        "buy_in": extras["buy_in"],
+        "items": extras["items"],
+        "tables": extras["tables"],
+        "prizes": extras["prizes"],
         "note": "Dados sincronizados automaticamente com a Webpoker.",
         "remaining_seconds": remaining,
         "break_time": datetime.fromtimestamp(next_break_at, current.tzinfo).strftime("%H:%M") if next_break_at else "",
