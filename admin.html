@@ -35,6 +35,7 @@
       <button id="tab-content" class="active" type="button" role="tab" aria-selected="true" aria-controls="contentPanel" data-tab="content">Textos e contato</button>
       <button id="tab-schedule" type="button" role="tab" aria-selected="false" aria-controls="cardsPanel" data-tab="schedule">Programação</button>
       <button id="tab-restaurant" type="button" role="tab" aria-selected="false" aria-controls="cardsPanel" data-tab="restaurant">Restaurante</button>
+      <button id="tab-bar" type="button" role="tab" aria-selected="false" aria-controls="cardsPanel" data-tab="bar">Bar</button>
       <button id="tab-tournament" type="button" role="tab" aria-selected="false" aria-controls="tournamentPanel" data-tab="tournament">Torneio ao vivo</button>
     </div>
     <section id="contentPanel" class="panel" role="tabpanel" aria-labelledby="tab-content">
@@ -140,7 +141,7 @@
       <input id="imageUrl" name="image_url" placeholder="ou cole a URL da imagem">
       <img id="preview" class="preview hidden" alt="Prévia da imagem do card">
       <div id="cardLinkField" class="card-link-field" hidden>
-        <label for="cardLinkUrl">Link do prato <span class="optional-label">Opcional</span></label>
+        <label for="cardLinkUrl"><span id="cardLinkLabel">Link do prato</span> <span class="optional-label">Opcional</span></label>
         <input id="cardLinkUrl" name="link_url" type="url" maxlength="1000" inputmode="url" placeholder="https://exemplo.com/cardapio" aria-describedby="cardLinkHint">
         <small id="cardLinkHint">Ao clicar na imagem, o visitante abrirá este endereço em uma nova aba.</small>
       </div>

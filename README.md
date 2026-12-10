@@ -1,5 +1,7 @@
 # Blue Chip Poker
 
+> Documentação completa: [DOCUMENTACAO.md](DOCUMENTACAO.md).
+
 Site público e painel de gerenciamento com backend Python/FastAPI e SQLite.
 
 ## Executar localmente

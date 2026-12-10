@@ -15,7 +15,9 @@
 
   const renderCarousel = (kind, cards) => {
     const prefix = kind === "schedule" ? "flyer-carousel" : "dish-carousel";
-    const root = document.querySelector(`.${prefix}`);
+    const root = kind === "schedule"
+      ? document.querySelector(`.${prefix}`)
+      : document.querySelector(`.${prefix}[data-carousel="${kind}"]`);
     const track = root?.querySelector(`.${prefix}__track`);
     if (!root || !track) return;
     const visibleCards = cards.filter((card) => card.carousel === kind);
@@ -25,9 +27,12 @@
     if (visibleCards.length === 0) {
       const empty = document.createElement("p");
       empty.className = "carousel-empty";
-      empty.textContent = kind === "schedule"
-        ? "A programação será publicada em breve. Fale com a equipe para saber o que acontece hoje."
-        : "Os destaques do restaurante serão publicados em breve.";
+      const emptyMessages = {
+        schedule: "A programação será publicada em breve. Fale com a equipe para saber o que acontece hoje.",
+        restaurant: "Os destaques do restaurante serão publicados em breve.",
+        bar: "Os destaques do bar serão publicados em breve."
+      };
+      empty.textContent = emptyMessages[kind];
       track.appendChild(empty);
       return;
     }
@@ -59,7 +64,7 @@
       const description = document.createElement("span");
       description.textContent = card.description;
       caption.append(title, description);
-      const linkUrl = kind === "restaurant" ? safeExternalUrl(card.link_url) : "";
+      const linkUrl = kind !== "schedule" ? safeExternalUrl(card.link_url) : "";
       if (linkUrl && card.image_url) {
         figure.classList.add("is-linked");
         const mediaLink = document.createElement("a");
@@ -168,6 +173,9 @@
       text("restaurantTitle", content.restaurant_title);
       text("restaurantHeading", content.restaurant_heading);
       text("restaurantDescription", content.restaurant_description);
+      text("barTitle", content.bar_title);
+      text("barHeading", content.bar_heading);
+      text("barDescription", content.bar_description);
       text("contactTitle", content.contact_title);
       text("contactDescription", content.contact_description);
       text("contactAddress", content.address);
@@ -190,6 +198,7 @@
         renderScheduleFeature(cards, event.detail?.index || 0);
       });
       renderCarousel("restaurant", cards);
+      renderCarousel("bar", cards);
     })
     .catch(() => {
       document.querySelectorAll(".dish-carousel, .flyer-carousel").forEach((root) => {

@@ -1,0 +1,37 @@
+# Blueprint do Render: New > Blueprint > escolha este repositório.
+# Os valores marcados com sync: false são pedidos na criação e ficam só no Render.
+services:
+  - type: web
+    name: bluechip-poker
+    runtime: python
+    plan: starter
+    branch: main
+    autoDeploy: true
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn app:app --host 0.0.0.0 --port $PORT --proxy-headers --forwarded-allow-ips="*"
+    healthCheckPath: /api/health
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.8
+      - key: ADMIN_USERNAME
+        sync: false
+      - key: ADMIN_PASSWORD
+        sync: false
+      - key: SECRET_KEY
+        generateValue: true
+      - key: COOKIE_SECURE
+        value: "1"
+      - key: DATABASE_URL
+        sync: false
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_SERVICE_ROLE_KEY
+        sync: false
+      - key: SUPABASE_BUCKET
+        value: club-media
+      - key: WEBPOKER_API_URL
+        value: https://bluechip.api.pokerweb.com.br/v1
+      - key: WEBPOKER_API_KEY
+        sync: false
+      - key: WEBPOKER_POLL_SECONDS
+        value: "15"

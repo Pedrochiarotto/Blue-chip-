@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="theme-color" content="#070627">
   <title>Blue Chip Poker Club</title>
-  <meta name="description" content="Blue Chip Poker Club — torneios, cash games, eventos e restaurante. Experiência completa de poker na sua cidade.">
+  <meta name="description" content="Blue Chip Poker Club — torneios, cash games, eventos, restaurante e bar. Experiência completa de poker na sua cidade.">
   <link rel="icon" href="image/LogoBlue.jpeg" type="image/jpeg">
   <link rel="stylesheet" href="css/style.css">
   <link rel="stylesheet" href="css/nav.css">
@@ -34,6 +34,7 @@
                         <a href="#torneio">Ao vivo</a>
                         <a href="#programacao">Agenda</a>
           <a href="#restaurante">Restaurante</a>
+          <a href="#bar">Bar</a>
           <a href="#localizacao">Localização</a>
           <a class="nav-contact" data-whatsapp href="https://wa.me/5519996471948" target="_blank" rel="noopener">Falar com a casa<svg aria-hidden="true" viewBox="0 0 24 24"><path d="M7 17 17 7M7 7h10v10"/></svg></a>
         </nav>
@@ -177,13 +178,42 @@
           <div class="panel restaurant-gallery">
             <h3>Destaques do restaurante</h3>
             <p class="muted carousel-help">Arraste as imagens ou use as setas para conhecer os destaques.</p>
-            <div class="dish-carousel" data-autoplay="true" data-interval="4500" tabindex="0" role="region" aria-roledescription="carrossel" aria-label="Pratos principais">
+            <div class="dish-carousel" data-autoplay="true" data-interval="4500" tabindex="0" role="region" aria-roledescription="carrossel" aria-label="Pratos principais" data-carousel="restaurant">
               <div class="dish-carousel__viewport">
                 <div class="dish-carousel__track"><p class="carousel-loading">Carregando destaques…</p></div>
               </div>
               <button class="dish-carousel__btn prev" type="button" aria-label="Imagem anterior"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></svg></button>
               <button class="dish-carousel__btn next" type="button" aria-label="Próxima imagem"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></svg></button>
               <div class="dish-carousel__dots" role="tablist" aria-label="Selecionar prato"></div>
+              <p class="carousel-status" aria-live="polite"></p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="restaurant-section bar-section" id="bar">
+      <div class="container">
+        <div class="section-head"><div><h2 id="barTitle">Bar no local</h2></div></div>
+        <div class="feature">
+          <div class="panel restaurant-copy">
+            <h3 id="barHeading">Drinks para acompanhar cada mão</h3>
+            <p id="barDescription">Drinks autorais, clássicos e uma carta de bebidas para curtir antes, durante e depois do jogo.</p>
+            <div class="grid-2">
+              <div class="info"><strong>Carta</strong><span>Drinks • Cervejas • Destilados</span></div>
+              <div class="info"><strong>Ambiente</strong><span>Balcão • Música • Atendimento</span></div>
+            </div>
+          </div>
+          <div class="panel restaurant-gallery">
+            <h3>Destaques do bar</h3>
+            <p class="muted carousel-help">Arraste as imagens ou use as setas para conhecer os destaques.</p>
+            <div class="dish-carousel" data-autoplay="true" data-interval="4500" tabindex="0" role="region" aria-roledescription="carrossel" aria-label="Destaques do bar" data-carousel="bar">
+              <div class="dish-carousel__viewport">
+                <div class="dish-carousel__track"><p class="carousel-loading">Carregando destaques…</p></div>
+              </div>
+              <button class="dish-carousel__btn prev" type="button" aria-label="Imagem anterior"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></svg></button>
+              <button class="dish-carousel__btn next" type="button" aria-label="Próxima imagem"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></svg></button>
+              <div class="dish-carousel__dots" role="tablist" aria-label="Selecionar destaque do bar"></div>
               <p class="carousel-status" aria-live="polite"></p>
             </div>
           </div>
@@ -226,7 +256,7 @@
       <div class="footer-inner">
         <div class="brand footer-brand">
           <img src="image/LogoBlue.jpeg" alt="">
-          <div class="title"><strong>Blue Chip Poker Club</strong><span class="muted">Torneios • Cash • Eventos • Restaurante</span></div>
+          <div class="title"><strong>Blue Chip Poker Club</strong><span class="muted">Torneios • Cash • Eventos • Restaurante • Bar</span></div>
         </div>
         <div class="muted">© <span id="year"></span> Blue Chip Poker Club. Todos os direitos reservados.</div>
       </div>

@@ -11,6 +11,9 @@ const labels = {
   restaurant_title: "Título do restaurante",
   restaurant_heading: "Chamada do restaurante",
   restaurant_description: "Descrição do restaurante",
+  bar_title: "Título do bar",
+  bar_heading: "Chamada do bar",
+  bar_description: "Descrição do bar",
   contact_title: "Título do contato",
   contact_description: "Descrição do contato",
   address: "Endereço",
@@ -21,8 +24,15 @@ const labels = {
 
 const longFields = new Set([
   "hero_title", "hero_description", "today_description", "today_note",
-  "schedule_description", "restaurant_description", "contact_description", "map_url"
+  "schedule_description", "restaurant_description", "bar_description", "contact_description", "map_url"
 ]);
+
+const cardTabs = {
+  schedule: { title: "Cards da programação", empty: "Nenhum item de programação cadastrado. Use “Novo card” para publicar o primeiro." },
+  restaurant: { title: "Cards do restaurante", empty: "Nenhum destaque do restaurante cadastrado. Use “Novo card” para publicar o primeiro.", linkLabel: "Link do prato" },
+  bar: { title: "Cards do bar", empty: "Nenhum destaque do bar cadastrado. Use “Novo card” para publicar o primeiro.", linkLabel: "Link do drink" }
+};
+const isCardTab = (tab) => Object.prototype.hasOwnProperty.call(cardTabs, tab);
 
 let state = { content: {}, cards: [] };
 let current = "content";
@@ -83,6 +93,7 @@ function renderContent() {
     ["Identidade e apresentação", "Nome e mensagem de boas-vindas da página inicial.", ["site_name", "kicker", "hero_title", "hero_description"]],
     ["Destaque da casa", "Informações do bloco “Hoje no Blue Chip”.", ["today_title", "today_description", "today_note"]],
     ["Agenda e restaurante", "Títulos e descrições que apresentam a programação e o restaurante.", ["schedule_title", "schedule_description", "restaurant_title", "restaurant_heading", "restaurant_description"]],
+    ["Bar", "Título e textos da seção do bar.", ["bar_title", "bar_heading", "bar_description"]],
     ["Localização e contato", "Canais de atendimento e endereço exibidos aos visitantes.", ["contact_title", "contact_description", "address", "whatsapp", "email", "map_url"]]
   ];
   const hosts = {};
@@ -117,17 +128,14 @@ function renderContent() {
 
 function renderCards() {
   const cards = state.cards.filter((card) => card.carousel === current);
-  const title = current === "schedule" ? "Cards da programação" : "Cards do restaurante";
-  document.getElementById("cardsTitle").textContent = title;
+  document.getElementById("cardsTitle").textContent = cardTabs[current].title;
   const host = document.getElementById("cardsList");
   host.innerHTML = "";
 
   if (!cards.length) {
     const empty = document.createElement("div");
     empty.className = "empty-state";
-    empty.textContent = current === "schedule"
-      ? "Nenhum item de programação cadastrado. Use “Novo card” para publicar o primeiro."
-      : "Nenhum destaque do restaurante cadastrado. Use “Novo card” para publicar o primeiro.";
+    empty.textContent = cardTabs[current].empty;
     host.appendChild(empty);
     return;
   }
@@ -170,7 +178,9 @@ function openDialog(card = null) {
   form.reset();
   form.elements.carousel.value = current;
   form.elements.active.checked = true;
-  document.getElementById("cardLinkField").hidden = current !== "restaurant";
+  const linkLabel = cardTabs[current]?.linkLabel;
+  document.getElementById("cardLinkField").hidden = !linkLabel;
+  if (linkLabel) document.getElementById("cardLinkLabel").textContent = linkLabel;
   const preview = document.getElementById("preview");
   preview.classList.add("hidden");
   document.getElementById("dialogError").textContent = "";
@@ -204,7 +214,7 @@ async function removeCard(card, button) {
 async function load() {
   state = await request("/api/admin/data");
   renderContent();
-  if (current === "schedule" || current === "restaurant") renderCards();
+  if (isCardTab(current)) renderCards();
 }
 
 document.querySelectorAll(".tabs button").forEach((button) => {
@@ -230,7 +240,7 @@ document.querySelectorAll(".tabs button").forEach((button) => {
     });
     const isContent = current === "content";
     document.getElementById("contentPanel").classList.toggle("hidden", !isContent);
-    const isCards = current === "schedule" || current === "restaurant";
+    const isCards = isCardTab(current);
     document.getElementById("cardsPanel").classList.toggle("hidden", !isCards);
     document.getElementById("tournamentPanel").classList.toggle("hidden", current !== "tournament");
     document.getElementById("cardsPanel").setAttribute("aria-labelledby", `tab-${current}`);
@@ -291,7 +301,7 @@ document.getElementById("cardForm").addEventListener("submit", async (event) => 
     title: fields.title.value,
     description: fields.description.value,
     image_url: fields.image_url.value,
-    link_url: fields.carousel.value === "restaurant" ? fields.link_url.value : "",
+    link_url: fields.carousel.value !== "schedule" ? fields.link_url.value : "",
     position: Number(fields.position.value),
     active: fields.active.checked
   };

@@ -111,6 +111,51 @@ class BlueChipApiTest(unittest.TestCase):
         self.assertEqual(self.client.put(f"/api/admin/cards/{card_id}", json=payload).status_code, 200)
         self.assertEqual(self.client.delete(f"/api/admin/cards/{card_id}").status_code, 204)
 
+    def test_bar_content_and_card_crud(self):
+        self.login()
+        content = self.client.get("/api/public").json()["content"]
+        for key in ("bar_title", "bar_heading", "bar_description"):
+            self.assertIn(key, content)
+        self.assertEqual(self.client.put("/api/admin/content", json={"content": {"bar_title": "Bar da casa"}}).status_code, 200)
+        self.assertEqual(self.client.get("/api/public").json()["content"]["bar_title"], "Bar da casa")
+        payload = {"carousel": "bar", "tag": "", "title": "Gin tônica", "description": "Com especiarias", "image_url": "https://example.com/drink.jpg", "link_url": "https://example.com/carta", "position": 0, "active": True}
+        created = self.client.post("/api/admin/cards", json=payload)
+        self.assertEqual(created.status_code, 201)
+        card_id = created.json()["id"]
+        saved = next(card for card in self.client.get("/api/public").json()["cards"] if card["id"] == card_id)
+        self.assertEqual(saved["carousel"], "bar")
+        self.assertEqual(saved["link_url"], payload["link_url"])
+        payload["active"] = False
+        self.assertEqual(self.client.put(f"/api/admin/cards/{card_id}", json=payload).status_code, 200)
+        self.assertNotIn(card_id, [card["id"] for card in self.client.get("/api/public").json()["cards"]])
+        self.assertEqual(self.client.delete(f"/api/admin/cards/{card_id}").status_code, 204)
+
+    def test_rejects_unknown_carousel(self):
+        self.login()
+        response = self.client.post("/api/admin/cards", json={"carousel": "cozinha", "title": "Item"})
+        self.assertEqual(response.status_code, 422)
+
+    def test_legacy_sqlite_cards_table_accepts_bar(self):
+        import sqlite3
+        legacy_path = Path(self.temp_dir.name) / "legacy.db"
+        with sqlite3.connect(legacy_path) as legacy:
+            legacy.executescript("""
+                CREATE TABLE cards (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    carousel TEXT NOT NULL CHECK(carousel IN ('schedule','restaurant')),
+                    tag TEXT NOT NULL DEFAULT '', title TEXT NOT NULL, description TEXT NOT NULL DEFAULT '',
+                    image_url TEXT NOT NULL DEFAULT '', link_url TEXT NOT NULL DEFAULT '',
+                    position INTEGER NOT NULL DEFAULT 0, active INTEGER NOT NULL DEFAULT 1
+                );
+                INSERT INTO cards(carousel,title) VALUES('restaurant','Prato antigo');
+            """)
+        with patch.object(app, "DB_PATH", legacy_path):
+            app.init_db()
+            with app.db() as conn:
+                conn.execute("INSERT INTO cards(carousel,title) VALUES('bar','Drink novo')")
+                titles = [row["title"] for row in conn.execute("SELECT title FROM cards ORDER BY id")]
+        self.assertEqual(titles, ["Prato antigo", "Drink novo"])
+
     def test_card_rejects_unsafe_link(self):
         self.login()
         payload = {"carousel": "restaurant", "title": "Prato", "link_url": "javascript:alert(1)"}

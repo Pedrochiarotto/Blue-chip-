@@ -49,7 +49,7 @@ Decisões e informações ainda não confirmadas:
 - `README.md`: instruções de execução e descrição do site e do painel.
 - `index.html`: conteúdo e estrutura da landing page existente.
 - `admin.html`, `app.py` e `js/admin.js`: implementação do gerenciamento de conteúdo.
-- `image/LogoBlue.jpeg`, `image/logoBlue2.png` e `image/Fundo.png`: arquivos visuais existentes; sua presença não estabelece uma restrição definitiva de identidade.
+- `image/LogoBlue.jpeg` e `image/Fundo.png`: arquivos visuais existentes; sua presença não estabelece uma restrição definitiva de identidade.
 
 O código contém conteúdo inicial e valores de exemplo, incluindo horários e valores zerados. Esses itens não comprovam a programação real nem devem ser tratados como informações comerciais confirmadas. Não inventar eventos, preços, depoimentos, premiações ou diferenciais para preencher lacunas.
 
