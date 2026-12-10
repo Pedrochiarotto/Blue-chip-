@@ -15,6 +15,7 @@
   <link rel="stylesheet" href="css/responsive.css">
   <link rel="stylesheet" href="css/tournament.css">
   <link rel="stylesheet" href="css/experience.css">
+  <link rel="stylesheet" href="css/live.css">
 </head>
 <body>
   <a class="skip-link" href="#conteudo">Pular para o conteúdo</a>
@@ -102,39 +103,57 @@
         </div>
         <p id="tournamentConnection" role="status">Conectando à organização…</p>
         <div id="tournamentEmpty" class="tournament-empty"><h3>Nenhum torneio publicado no momento</h3><p>Confira a agenda para planejar sua próxima visita.</p></div>
-        <article id="tournamentBoard" class="tournament-board" hidden aria-labelledby="tournamentName">
-          <div class="tournament-main">
-            <div class="tournament-heading"><h3 id="tournamentName"></h3><span id="tournamentState" class="tournament-state"></span></div>
-            <div class="tournament-clock"><span id="tournamentClockLabel">Tempo restante no nível</span><strong id="tournamentClock" role="timer" aria-live="off">00:00</strong><span id="tournamentLevel"></span></div>
-            <p id="tournamentNotice"></p>
+        <div id="tournamentLive" class="live" hidden>
+          <article id="tournamentBoard" class="tournament-board live-board" aria-labelledby="tournamentName">
+            <div class="tournament-main live-main">
+              <div class="tournament-heading live-heading">
+                <h3 id="tournamentName"></h3>
+                <span id="tournamentState" class="tournament-state live-state" data-status=""></span>
+              </div>
+              <div class="tournament-clock live-clock">
+                <span id="tournamentClockLabel">Tempo restante no nível</span>
+                <strong id="tournamentClock" role="timer" aria-live="off">00:00</strong>
+                <span id="tournamentLevel" class="live-level"></span>
+              </div>
+              <div class="live-progress" aria-hidden="true"><span id="tournamentProgress"></span></div>
+              <p id="tournamentNotice"></p>
+              <div id="tournamentNext" class="live-next" hidden>
+                <span class="live-next__label">Próximo nível</span>
+                <strong id="tournamentNextValue"></strong>
+              </div>
+            </div>
+            <div class="tournament-details live-details">
+              <dl class="live-stats">
+                <div class="live-stat live-stat--wide"><dt>Blinds · small / big</dt><dd id="tournamentBlinds"></dd></div>
+                <div class="live-stat"><dt>Ante</dt><dd id="tournamentAnte"></dd></div>
+                <div class="live-stat"><dt>Jogadores / entradas</dt><dd id="tournamentPlayers"></dd></div>
+                <div class="live-stat"><dt>Stack médio</dt><dd id="tournamentAverage"></dd></div>
+                <div class="live-stat"><dt>Buy-in</dt><dd id="tournamentBuyIn">—</dd></div>
+                <div class="live-stat live-stat--wide"><dt>Próximo intervalo</dt><dd><span id="tournamentBreakTime">—</span><small id="tournamentBreakCountdown">—</small></dd></div>
+              </dl>
+              <p id="tournamentNote"></p>
+              <p id="tournamentUpdated"></p>
+            </div>
+          </article>
+          <section id="tournamentPrizesPanel" class="live-prizes" aria-labelledby="tournamentPrizesTitle" hidden>
+            <div class="live-prizes__total">
+              <span class="live-eyebrow" id="tournamentPrizesTitle">Premiação</span>
+              <strong id="tournamentPrizeTotal"></strong>
+              <span id="tournamentPrizeCount" class="live-prizes__count"></span>
+            </div>
+            <ol id="tournamentPodium" class="live-podium"></ol>
+            <ul id="tournamentPrizes" class="live-prize-list"></ul>
+          </section>
+          <div id="tournamentExtras" class="live-extras" hidden>
+            <section id="tournamentItemsPanel" class="live-panel" aria-labelledby="tournamentItemsTitle" hidden>
+              <h3 id="tournamentItemsTitle" class="live-eyebrow">Itens comprados</h3>
+              <ul id="tournamentItems" class="live-items"></ul>
+            </section>
+            <section id="tournamentTablesPanel" class="live-panel" aria-labelledby="tournamentTablesTitle" hidden>
+              <h3 id="tournamentTablesTitle" class="live-eyebrow">Mesas</h3>
+              <ul id="tournamentTables" class="live-tables"></ul>
+            </section>
           </div>
-          <div class="tournament-details">
-            <dl>
-              <div><dt>Blinds · small / big</dt><dd id="tournamentBlinds"></dd></div>
-              <div><dt>Ante</dt><dd id="tournamentAnte"></dd></div>
-              <div><dt>Jogadores / entradas</dt><dd id="tournamentPlayers"></dd></div>
-              <div><dt>Buy-in</dt><dd id="tournamentBuyIn">—</dd></div>
-              <div><dt>Stack médio</dt><dd id="tournamentAverage"></dd></div>
-              <div><dt>Horário do intervalo</dt><dd id="tournamentBreakTime">—</dd></div>
-              <div><dt>Minutos até o intervalo</dt><dd id="tournamentBreakCountdown">—</dd></div>
-            </dl>
-            <p id="tournamentNote"></p>
-            <p id="tournamentUpdated"></p>
-          </div>
-        </article>
-        <div id="tournamentExtras" class="tournament-extras" hidden>
-          <section id="tournamentItemsPanel" class="tournament-panel" aria-labelledby="tournamentItemsTitle" hidden>
-            <h3 id="tournamentItemsTitle">Itens comprados</h3>
-            <ul id="tournamentItems" class="tournament-list"></ul>
-          </section>
-          <section id="tournamentTablesPanel" class="tournament-panel" aria-labelledby="tournamentTablesTitle" hidden>
-            <h3 id="tournamentTablesTitle">Mesas</h3>
-            <ul id="tournamentTables" class="tournament-list"></ul>
-          </section>
-          <section id="tournamentPrizesPanel" class="tournament-panel" aria-labelledby="tournamentPrizesTitle" hidden>
-            <h3 id="tournamentPrizesTitle">Premiação</h3>
-            <ul id="tournamentPrizes" class="tournament-list"></ul>
-          </section>
         </div>
         <button id="tournamentRetry" class="btn" type="button" hidden>Tentar reconectar</button>
       </div>

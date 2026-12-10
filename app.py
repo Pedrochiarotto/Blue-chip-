@@ -317,6 +317,14 @@ def webpoker_snapshot(now: float) -> dict:
     is_break = bool(active.get("is_break"))
     status = "break" if is_break else "running"
     break_seconds = None if next_break_at is None else max(0, int(next_break_at - now))
+    upcoming = blinds[active_index + 1] if active_index + 1 < len(blinds) else None
+    next_level = None if upcoming is None else {
+        "is_break": bool(upcoming.get("is_break")),
+        "small_blind": int(upcoming.get("small_blind", 0) or 0),
+        "big_blind": int(upcoming.get("big_blind", 0) or 0),
+        "ante": int(upcoming.get("ante", 0) or 0),
+        "minutes": int(upcoming.get("duration", 0) or 0),
+    }
     return {
         "revision": int(now),
         "source": "webpoker",
@@ -334,7 +342,9 @@ def webpoker_snapshot(now: float) -> dict:
         "items": extras["items"],
         "tables": extras["tables"],
         "prizes": extras["prizes"],
-        "note": "Dados sincronizados automaticamente com a Webpoker.",
+        "note": "",
+        "level_seconds": int(active.get("duration", 0) or 0) * 60,
+        "next_level": next_level,
         "remaining_seconds": remaining,
         "break_time": datetime.fromtimestamp(next_break_at, current.tzinfo).strftime("%H:%M") if next_break_at else "",
         "minutes_until_break": None if break_seconds is None else (break_seconds + 59) // 60,
@@ -647,7 +657,29 @@ def automatic_tournament_state(data: dict, now: float) -> dict:
         big_blind = min(1_000_000_000, round(int(automation["big_blind"]) + increment))
 
     ante = round(big_blind * float(automation.get("ante_percent", 0)) / 100)
+    next_level = None
+    if not on_break:
+        if levels_before_break and break_seconds and level % levels_before_break == 0:
+            next_level = {"is_break": True, "small_blind": 0, "big_blind": 0, "ante": 0, "minutes": break_seconds // 60}
+        else:
+            if automation["blind_growth_mode"] == "multiplier":
+                try:
+                    factor = float(automation["blind_growth_value"]) ** (step + 1)
+                    next_small = min(1_000_000_000, round(int(automation["small_blind"]) * factor))
+                    next_big = min(1_000_000_000, round(int(automation["big_blind"]) * factor))
+                except (OverflowError, ValueError):
+                    next_small = next_big = 1_000_000_000
+            else:
+                increment = float(automation["blind_growth_value"]) * (step + 1)
+                next_small = min(1_000_000_000, round(int(automation["small_blind"]) + increment))
+                next_big = min(1_000_000_000, round(int(automation["big_blind"]) + increment))
+            next_level = {
+                "is_break": False, "small_blind": next_small, "big_blind": next_big,
+                "ante": round(next_big * float(automation.get("ante_percent", 0)) / 100), "minutes": level_seconds // 60,
+            }
     return {
+        "level_seconds": break_seconds if on_break else level_seconds,
+        "next_level": next_level,
         "level": level,
         "small_blind": small_blind,
         "big_blind": big_blind,
