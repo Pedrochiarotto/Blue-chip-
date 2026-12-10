@@ -129,6 +129,20 @@ class TournamentTest(unittest.TestCase):
         snapshot = app.tournament_snapshot(data, 1000 + 60 * 10000)
         self.assertEqual((snapshot["small_blind"], snapshot["big_blind"]), (1_000_000_000, 1_000_000_000))
 
+    def test_manual_tournament_used_when_webpoker_has_none_open(self):
+        self.publish(0)
+        idle = {"status": "idle", "source": "webpoker", "revision": 0, "server_time": 0}
+        with patch.object(app, "read_webpoker_snapshot", return_value=idle):
+            snapshot = app.get_tournament(Response())
+        self.assertEqual(snapshot["name"], "Torneio de teste")
+        self.assertNotEqual(snapshot.get("source"), "webpoker")
+
+    def test_open_webpoker_tournament_wins_over_manual(self):
+        self.publish(0)
+        live = {"status": "running", "source": "webpoker", "name": "Webpoker", "revision": 0, "server_time": 0}
+        with patch.object(app, "read_webpoker_snapshot", return_value=live):
+            self.assertEqual(app.get_tournament(Response())["source"], "webpoker")
+
     def test_webpoker_chooses_most_recent_open_tournament(self):
         responses = {
             "/torneios": {

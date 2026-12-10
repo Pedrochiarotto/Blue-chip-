@@ -288,8 +288,6 @@ def read_webpoker_snapshot(now: float) -> dict | None:
     except RuntimeError:
         if _webpoker_cache["snapshot"] is not None:
             return _webpoker_cache["snapshot"]
-        # When Webpoker is configured, never fall back to an old manually
-        # published tournament. That could present stale live data publicly.
         return {
             "status": "idle",
             "source": "webpoker",
@@ -612,7 +610,9 @@ def tournament_snapshot(data: dict, now: float) -> dict:
 
 def read_tournament_snapshot() -> dict:
     remote = read_webpoker_snapshot(time.time())
-    if remote is not None:
+    # A Webpoker tem prioridade só quando há um torneio aberto lá. Sem torneio
+    # na Webpoker (ou com a API indisponível), vale o torneio manual do painel.
+    if remote is not None and remote.get("status") != "idle":
         return remote
     with db() as conn:
         row = conn.execute("SELECT data FROM tournament WHERE id=1").fetchone()
